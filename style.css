@@ -56,4 +56,18 @@ input { font: inherit; font-size: 17px; color: var(--ink); background: var(--fel
 table { width: 100%; border-collapse: collapse; font-size: 15px; }
 td, th { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--linie); }
 td.zahl, th.zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.zaehler { font-size: 15px; font-weight: 400; color: var(--leise); margin-left: 6px; }
+.mahlzeit { display: block; width: 100%; text-align: left; background: var(--feld); border: 1px solid var(--linie); padding: 14px 16px; margin: 10px 0; }
+.mahlzeit.an { border-color: var(--akzent); }
+.mkopf { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; }
+.haken { flex: none; width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--leise); display: grid; place-items: center; font-size: 18px; }
+.mahlzeit.an .haken { background: var(--akzent); border-color: var(--akzent); color: var(--akzent-ink); }
+.liste { display: block; margin-top: 8px; padding-left: 42px; }
+.mahlzeit.an .liste { color: var(--leise); }
+.posten { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 16px; }
+.posten small { display: block; font-size: 13px; color: var(--leise); }
+.menge { flex: none; text-align: right; color: var(--akzent); font-variant-numeric: tabular-nums; }
+.mahlzeit.an .menge { color: var(--leise); }
+details { margin: 16px 0; }
+summary { font-size: 20px; font-weight: 600; padding: 10px 0; min-height: 44px; cursor: pointer; }
 .hinweis { background: var(--feld); border-left: 4px solid var(--akzent); padding: 12px; border-radius: 0; margin: 12px 0; }

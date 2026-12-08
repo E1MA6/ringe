@@ -33,6 +33,16 @@
   ].map(([workout, nr, uebung, art, saetze, ziel_wdh, ziel_kg, ziel_s, pause_s, hinweis]) =>
     ({ workout, nr, uebung, art, saetze, ziel_wdh, ziel_kg, ziel_s, pause_s, hinweis }));
 
+  // Ernährungsplan für den Demo-Modus. Der echte Plan steht im Blatt „Essen“ und wird von Claude gepflegt.
+  const ESSEN_MUSTER = [
+    ['Mahlzeit 1', 'Eier, fertig gekocht', '5 Stück', '35 Stück', ''],
+    ['Mahlzeit 1', 'Sauerkraut oder Kimchi', '200 g', '1,4 kg', ''],
+    ['Mahlzeit 2', 'Sardinen', '2 Packungen', '14 Packungen', ''],
+    ['Snack', 'Banane', '1 Stück', '7 Stück', ''],
+    ['Shake', 'Vollmilch', '500 ml', '3,5 l', 'Alles in den Mixer'],
+    ['Summe', 'Gesamt', '≈ 4.200 kcal · 245 g Eiweiß', '', ''],
+  ].map(([mahlzeit, lebensmittel, menge_tag, menge_woche, hinweis]) => ({ mahlzeit, lebensmittel, menge_tag, menge_woche, hinweis }));
+
   const ARTNAME = { emom: 'EMOM', schwer: 'schwer', leicht: 'leicht', finisher: 'Finisher', lernstufe: 'Lernstufe' };
   const GEFUEHL = [['voll', 'Tank voll'], ['1-2', '1–2 übrig'], ['limit', 'am Limit']];
 
@@ -40,9 +50,11 @@
   const demo = () => !cfg.url;
   let ziele = LS.get('ziele', []);
   let letzte = LS.get('letzte', {});
+  let essen = LS.get('essen', []);
   let queue = LS.get('queue', []);
   let T = LS.get('laufend', null); // laufendes Training
   let ticker = null;
+  let seite = 'start'; // welche Seite gerade offen ist, damit das Nachladen nicht wegspringt
 
   // ---------- Ton und Bildschirm ----------
   let ac = null;
@@ -78,7 +90,7 @@
       const rows = LS.get('demo_saetze', []);
       const l = {};
       rows.forEach((r) => { const d = r.zeit.slice(0, 10); if (!l[r.workout] || d > l[r.workout]) l[r.workout] = d; });
-      return { ok: true, ziele: MUSTER, letzte: l };
+      return { ok: true, ziele: MUSTER, letzte: l, essen: ESSEN_MUSTER };
     }
     const r = await fetch(cfg.url + '?key=' + encodeURIComponent(cfg.key), { cache: 'no-store' });
     const j = await r.json();
@@ -178,13 +190,17 @@
       const j = await holen();
       ziele = j.ziele || []; letzte = j.letzte || {};
       LS.set('ziele', ziele); LS.set('letzte', letzte);
+      if (Array.isArray(j.essen)) { essen = j.essen; LS.set('essen', essen); }
       statusZeigen();
     } catch {
       statusZeigen(ziele.length ? 'Offline: zeige zuletzt geladene Ziele' : 'Ziele konnten nicht geladen werden', 'fehler');
     }
-    if (!T) zeichneStart();
+    if (T) return;
+    if (seite === 'start') zeichneStart();
+    else if (seite === 'essen') essenSeite();
   }
   function zeichneStart() {
+    seite = 'start';
     if (T) {
       app.innerHTML = `<h1>Training läuft</h1><p class="klein">Workout ${esc(T.workout)}, begonnen um ${esc(T.beginn || '')} Uhr</p>
         <button class="gross haupt" id="weiter">Weitermachen</button>
@@ -201,6 +217,7 @@
         <button id="wA" class="${faellig === 'A' ? 'faellig' : ''}"><b>A</b>EMOM<br><span>zuletzt ${datumKurz(letzte.A)}</span></button>
         <button id="wB" class="${faellig === 'B' ? 'faellig' : ''}"><b>B</b>schwer<br><span>zuletzt ${datumKurz(letzte.B)}</span></button>
       </div>
+      ${essenKnopf()}
       <h2>Gewicht heute</h2>
       ${gw && gw.datum === heute() ? `<p>Eingetragen: <b>${esc(gw.kg)} kg</b></p>` : `
       <p class="klein">Morgens nüchtern, nach dem Klo.</p>
@@ -208,6 +225,7 @@
       <p class="fehlertext" id="kgFehler"></p>`}`;
     $('#wA').onclick = () => beginnen('A');
     $('#wB').onclick = () => beginnen('B');
+    if ($('#essen')) $('#essen').onclick = essenSeite;
     const ok = $('#kgOk');
     if (ok) ok.onclick = () => {
       const v = Number(String($('#kg').value).replace(',', '.'));
@@ -375,9 +393,57 @@
     abschicken();
   }
 
+  // ---------- Essen ----------
+  // Haken gelten nur für heute und bleiben auf dem Handy.
+  function haken() {
+    const h = LS.get('essen_haken', null);
+    return h && h.datum === heute() ? h : { datum: heute(), an: {} };
+  }
+  function mahlzeiten() {
+    const g = [];
+    essen.filter((r) => r.mahlzeit && r.mahlzeit !== 'Summe').forEach((r) => {
+      let m = g.find((x) => x.name === r.mahlzeit);
+      if (!m) { m = { name: r.mahlzeit, rows: [] }; g.push(m); }
+      m.rows.push(r);
+    });
+    return g;
+  }
+  function essenKnopf() {
+    const g = mahlzeiten();
+    if (!g.length) return '';
+    const h = haken();
+    const n = g.filter((m) => h.an[m.name]).length;
+    return `<button class="gross neben" id="essen">Essen heute <span class="zaehler">${n} von ${g.length}</span></button>`;
+  }
+  function essenSeite() {
+    stop(); seite = 'essen'; $('#zurueck').hidden = false;
+    const g = mahlzeiten();
+    const h = haken();
+    const summe = essen.filter((r) => r.mahlzeit === 'Summe');
+    const einkauf = essen.filter((r) => r.menge_woche);
+    app.innerHTML = `<h1>Essen</h1>
+      <p class="klein">Jeden Tag gleich. Tippe eine Mahlzeit an, wenn du sie gegessen hast. Um Mitternacht ist wieder alles leer.</p>
+      ${g.length ? g.map((m, i) => `<button class="mahlzeit${h.an[m.name] ? ' an' : ''}" data-mz="${i}" aria-pressed="${h.an[m.name] ? 'true' : 'false'}">
+        <span class="mkopf"><span class="haken" aria-hidden="true">${h.an[m.name] ? '✓' : ''}</span>${esc(m.name)}</span>
+        <span class="liste">${m.rows.map((r) => `<span class="posten"><span>${esc(r.lebensmittel)}${r.hinweis ? `<small>${esc(r.hinweis)}</small>` : ''}</span><span class="menge">${esc(r.menge_tag)}</span></span>`).join('')}</span>
+      </button>`).join('') : '<p class="klein">Im Blatt „Essen“ steht noch kein Plan.</p>'}
+      ${summe.length ? `<h2>Pro Tag</h2><table><tbody>${summe.map((r) => `<tr><td>${esc(r.lebensmittel)}</td><td class="zahl">${esc(r.menge_tag)}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${einkauf.length ? `<details><summary>Einkaufsliste für 7 Tage</summary><table><tbody>
+        ${einkauf.map((r) => `<tr><td>${esc(r.lebensmittel)}</td><td class="zahl">${esc(r.menge_woche)}</td></tr>`).join('')}</tbody></table></details>` : ''}`;
+    app.querySelectorAll('[data-mz]').forEach((b) => b.addEventListener('click', () => {
+      const name = g[Number(b.dataset.mz)].name;
+      const jetztH = haken();
+      if (jetztH.an[name]) delete jetztH.an[name]; else jetztH.an[name] = true;
+      LS.set('essen_haken', jetztH);
+      const offen = app.querySelector('details') && app.querySelector('details').open;
+      essenSeite();
+      if (offen) app.querySelector('details').open = true;
+    }));
+  }
+
   // ---------- Einstellungen ----------
   function einstellungen() {
-    stop(); $('#zurueck').hidden = false;
+    stop(); seite = 'einst'; $('#zurueck').hidden = false;
     app.innerHTML = `<h1>Einstellungen</h1>
       <p class="klein">Ohne Adresse läuft die App im Demo-Modus mit Beispielzahlen. Adresse und Schlüssel bekommst du bei der Einrichtung des Google-Skripts.</p>
       <div class="feldname">Adresse des Google-Skripts</div>
