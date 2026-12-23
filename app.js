@@ -19,17 +19,18 @@
 
   // Beispielziele für den Demo-Modus (ohne Tabelle). Echte Ziele setzt Claude in der Tabelle.
   const MUSTER = [
-    ['A', 1, 'Klimmzüge Obergriff', 'emom', 10, '6', '', '', '', 'Beispielzahlen'],
-    ['A', 2, 'Ring Dips', 'lernstufe', 3, '', '', '30', '60,90', 'Stufe 1: Stütz oben halten'],
-    ['A', 3, 'Chin-ups an Ringen', 'emom', 10, '6', '', '', '', ''],
-    ['A', 4, 'Ring-Liegestütze', 'emom', 10, '6', '', '', '', ''],
-    ['B', 1, 'Klimmzüge an Ringen', 'schwer', 3, '3', '10', '', '180,300', 'Zusatzgewicht'],
-    ['B', 2, 'Klimmzüge an Ringen', 'leicht', 3, '6', '5', '', '180,300', 'Zusatzgewicht'],
-    ['B', 3, 'Bankdrücken', 'schwer', 3, '3', '70', '', '180,300', ''],
-    ['B', 4, 'Bankdrücken', 'leicht', 3, '6', '60', '', '180,300', ''],
-    ['B', 5, 'Ring Dips', 'lernstufe', 3, '', '', '30', '60,90', 'Stufe 1: Stütz oben halten'],
-    ['B', 6, 'Ring Rows', 'finisher', 5, '20', '', '', '90,120', ''],
-    ['B', 7, 'Ring-Liegestütze', 'finisher', 5, '12', '', '', '90,120', 'nah ans Versagen'],
+    ['Schwer', 1, 'Klimmzüge mit Gewicht (Stange)', 'emom', 10, '3', '5', '', '', 'Beispielzahlen'],
+    ['Schwer', 2, 'Ring Dips mit Gewicht', 'emom', 10, '1', '1.25', '', '', ''],
+    ['Schwer', 3, 'Ring-Liegestütze mit Gewicht', 'emom', 10, '3', '5', '', '', 'Füße auf der Bank'],
+    ['Schwer', 4, 'Ring-Liegestütze', 'finisher', 2, 'max 10', '', '', '120', ''],
+    ['Ausdauer', 1, 'Klimmzüge Obergriff', 'emom', 10, '4,4,4,4,4,3,3,3,3,3', '', '', '', ''],
+    ['Ausdauer', 2, 'Ring Dips', 'emom', 10, '2', '', '', '', ''],
+    ['Ausdauer', 3, 'Chin-ups (Stange)', 'emom', 10, '4', '', '', '', ''],
+    ['Ausdauer', 4, 'Ring-Liegestütze', 'emom', 10, '4', '', '', '', ''],
+    ['Leicht', 1, 'Klimmzüge mit Gewicht (Stange)', 'emom', 10, '4', '2.5', '', '', ''],
+    ['Leicht', 2, 'Ring Dips', 'emom', 10, '2', '', '', '', ''],
+    ['Leicht', 3, 'Ring-Liegestütze mit Gewicht', 'emom', 10, '4', '2.5', '', '', 'Füße auf der Bank'],
+    ['Leicht', 4, 'Ring Rows', 'finisher', 2, 'max 12', '', '', '120', 'Füße auf der Bank'],
   ].map(([workout, nr, uebung, art, saetze, ziel_wdh, ziel_kg, ziel_s, pause_s, hinweis]) =>
     ({ workout, nr, uebung, art, saetze, ziel_wdh, ziel_kg, ziel_s, pause_s, hinweis }));
 
@@ -43,6 +44,9 @@
     ['Summe', 'Gesamt', '≈ 4.200 kcal · 245 g Eiweiß', '', ''],
   ].map(([mahlzeit, lebensmittel, menge_tag, menge_woche, hinweis]) => ({ mahlzeit, lebensmittel, menge_tag, menge_woche, hinweis }));
 
+  // Die drei Trainingstage in ihrer festen Reihenfolge. Der Schlüssel steht im Blatt „Ziele“ in der Spalte workout.
+  const TAGE = [['Schwer', 'Schwer'], ['Ausdauer', 'Kraftausdauer'], ['Leicht', 'Leicht']];
+  const tagName = (w) => (TAGE.find(([k]) => k === w) || [w, w])[1];
   const ARTNAME = { emom: 'EMOM', schwer: 'schwer', leicht: 'leicht', finisher: 'Finisher', lernstufe: 'Lernstufe' };
   const GEFUEHL = [['voll', 'Tank voll'], ['1-2', '1–2 übrig'], ['limit', 'am Limit']];
 
@@ -113,6 +117,7 @@
   async function abschicken() {
     if (schicktGerade || !queue.length) { statusZeigen(); return; }
     schicktGerade = true;
+    let fehler = false;
     try {
       for (const typ of ['saetze', 'gewicht']) {
         const teil = queue.filter((q) => q.typ === typ);
@@ -122,8 +127,9 @@
         queue = queue.filter((q) => !(q.typ === typ && weg.has(q.row.id)));
         LS.set('queue', queue);
       }
-    } catch { setTimeout(abschicken, 15000); }
+    } catch { fehler = true; setTimeout(abschicken, 15000); }
     schicktGerade = false;
+    if (queue.length && !fehler) { abschicken(); return; } // während des Sendens kam etwas dazu
     statusZeigen();
   }
   function statusZeigen(text, art) {
@@ -143,12 +149,28 @@
     while (a.length < n) a.push(a[a.length - 1]);
     return a.slice(0, n);
   }
+  const komma = (v) => String(v).replace('.', ',');
+  // 6,6,6,6,6,5,5,5,5,5 → „5×6 + 5×5“
+  function kurz(b) {
+    if (b.max) return b.n + '× max';
+    const g = [];
+    b.wdh.forEach((w) => { const l = g[g.length - 1]; if (l && l[1] === w) l[0]++; else g.push([1, w]); });
+    return b.s !== '' ? `${b.n}× ${b.s} s` : g.map(([n, w]) => n + '×' + w).join(' + ');
+  }
+  // Gleiches Gewicht in allen Sätzen steht nur einmal am Ende
+  function satzText(rs) {
+    const gleich = rs.every((r) => r.kg === rs[0].kg);
+    const w = rs.map((r) => (r.s !== '' ? r.s + 's' : r.wdh) + (!gleich && r.kg !== '' ? ' @' + komma(r.kg) : '')).join(' · ');
+    return gleich && rs[0].kg !== '' ? `${w} mit ${kgText(rs[0].kg)}` : w;
+  }
+  const kgText = (kg) => (kg === '' ? '' : `+${komma(kg)} kg`);
   function bloecke(w) {
     return ziele.filter((z) => z.workout === w).sort((a, b) => Number(a.nr) - Number(b.nr)).map((z) => {
       const n = Number(z.saetze) || (z.art === 'emom' ? 10 : 3);
       return {
         uebung: z.uebung, art: z.art, n,
-        wdh: liste(z.ziel_wdh, n), kg: z.ziel_kg === '' || z.ziel_kg == null ? '' : Number(z.ziel_kg),
+        max: /max/i.test(z.ziel_wdh || ''), // „max 12“: so viele wie möglich, Vorschlag 12
+        wdh: liste(z.ziel_wdh, n), kg: z.ziel_kg === '' || z.ziel_kg == null ? '' : Number(String(z.ziel_kg).replace(',', '.')),
         s: z.ziel_s === '' || z.ziel_s == null ? '' : Number(z.ziel_s),
         pause: String(z.pause_s || '').split(/[;,\s]+/).map(Number).filter((x) => x > 0),
         hinweis: z.hinweis || '',
@@ -202,20 +224,27 @@
   function zeichneStart() {
     seite = 'start';
     if (T) {
-      app.innerHTML = `<h1>Training läuft</h1><p class="klein">Workout ${esc(T.workout)}, begonnen um ${esc(T.beginn || '')} Uhr</p>
+      app.innerHTML = `<h1>Training läuft</h1><p class="klein">${esc(tagName(T.workout))}, begonnen um ${esc(T.beginn || '')} Uhr</p>
         <button class="gross haupt" id="weiter">Weitermachen</button>
         <button class="gross neben" id="beenden">Training beenden</button>`;
       $('#weiter').onclick = () => { tonFrei(); wachHalten(); block(); };
       $('#beenden').onclick = ende;
       return;
     }
-    const faellig = !letzte.A ? 'A' : !letzte.B ? 'B' : (letzte.A <= letzte.B ? 'A' : 'B');
+    // Fällig ist der Tag nach dem zuletzt gemachten, unabhängig vom Wochentag.
+    const zuletzt = TAGE.map(([k], i) => [letzte[k] || '', i]).filter(([d]) => d).sort((a, b) => (a[0] < b[0] ? 1 : -1))[0];
+    const faellig = TAGE[zuletzt ? (zuletzt[1] + 1) % TAGE.length : 0][0];
+    const letzterTag = Object.values(letzte).filter(Boolean).sort().pop();
+    const her = letzterTag ? Math.round((new Date(heute() + 'T12:00') - new Date(letzterTag + 'T12:00')) / 864e5) : null;
+    const pausentext = her === 0 ? 'Heute hast du schon trainiert.' : her === 1 ? 'Gestern war Training, heute ist Pause.' : her > 1 ? `Letztes Training vor ${her} Tagen.` : '';
     const gw = LS.get('gewicht_heute', null);
     app.innerHTML = `<h1>Oberkörper</h1>
-      <p class="klein">Fällig ist Workout ${faellig}.</p>
-      <div class="wahl">
-        <button id="wA" class="${faellig === 'A' ? 'faellig' : ''}"><b>A</b>EMOM<br><span>zuletzt ${datumKurz(letzte.A)}</span></button>
-        <button id="wB" class="${faellig === 'B' ? 'faellig' : ''}"><b>B</b>schwer<br><span>zuletzt ${datumKurz(letzte.B)}</span></button>
+      <p class="klein">Als Nächstes: <b>${esc(tagName(faellig))}</b>. ${pausentext}</p>
+      <div class="tage">${TAGE.map(([k, name], i) => `
+        <button data-tag="${k}" class="${k === faellig ? 'faellig' : ''}">
+          <span class="tkopf"><b>${i + 1} ${name}</b><span>zuletzt ${datumKurz(letzte[k])}</span></span>
+          ${bloecke(k).map((b) => `<span class="posten"><span>${esc(b.uebung.replace(' mit Gewicht', '').replace(' (Stange)', ''))}</span><span class="menge">${esc(kurz(b))} ${kgText(b.kg)}</span></span>`).join('') || '<span class="klein">Noch keine Ziele</span>'}
+        </button>`).join('')}
       </div>
       ${essenKnopf()}
       <h2>Gewicht heute</h2>
@@ -223,8 +252,7 @@
       <p class="klein">Morgens nüchtern, nach dem Klo.</p>
       <div class="zeile"><input id="kg" type="number" inputmode="decimal" step="0.1" placeholder="78.4"><button class="neben" id="kgOk" style="min-height:52px;padding:0 18px">Speichern</button></div>
       <p class="fehlertext" id="kgFehler"></p>`}`;
-    $('#wA').onclick = () => beginnen('A');
-    $('#wB').onclick = () => beginnen('B');
+    app.querySelectorAll('[data-tag]').forEach((b) => { b.onclick = () => beginnen(b.dataset.tag); });
     if ($('#essen')) $('#essen').onclick = essenSeite;
     const ok = $('#kgOk');
     if (ok) ok.onclick = () => {
@@ -237,7 +265,7 @@
 
   function beginnen(w) {
     const bl = bloecke(w);
-    if (!bl.length) { statusZeigen('Für Workout ' + w + ' sind keine Ziele eingetragen', 'fehler'); return; }
+    if (!bl.length) { statusZeigen('Für ' + tagName(w) + ' sind keine Ziele eingetragen', 'fehler'); return; }
     tonFrei(); wachHalten();
     const d = new Date();
     T = { id: `${heute()}-${w}-${neueId().slice(-4)}`, workout: w, beginn: `${zwei(d.getHours())}:${zwei(d.getMinutes())}`, bloecke: bl, bi: 0, si: 0, log: [], emom: null };
@@ -253,7 +281,7 @@
     return satz(b);
   }
   function kopfHtml(b) {
-    return `<p class="klein">Übung ${T.bi + 1} von ${T.bloecke.length} · ${esc(ARTNAME[b.art] || b.art)}</p>
+    return `<p class="klein">${esc(tagName(T.workout))} · Übung ${T.bi + 1} von ${T.bloecke.length} · ${esc(ARTNAME[b.art] || b.art)}</p>
       <h1>${esc(b.uebung)}</h1>${b.hinweis ? `<p class="klein">${esc(b.hinweis)}</p>` : ''}`;
   }
   function naechsterBlock() { T.bi++; T.si = 0; T.emom = null; speichern(); block(); }
@@ -263,10 +291,11 @@
     const E = T.emom;
     if (!E) {
       app.innerHTML = `${kopfHtml(b)}
-        <div class="ziel">10 Minuten, pro Minute: <b>${esc(b.wdh.join(' · '))}</b></div>
+        <div class="ziel"><b>${esc(kurz(b))}</b>${b.kg !== '' ? ` mit <b>${kgText(b.kg)}</b>` : ''}</div>
+        <p class="unter">${b.n} Minuten, jede Minute ein Satz</p>
         <button class="gross haupt" id="los">Start</button>
         <button class="gross neben" id="skip">Übung überspringen</button>`;
-      $('#los').onclick = () => { tonFrei(); wachHalten(); piep(2, 1040); T.emom = { start: Date.now(), fertig: {}, gef: null }; speichern(); emom(b); };
+      $('#los').onclick = () => { tonFrei(); wachHalten(); piep(2, 1040); T.emom = { start: Date.now(), fertig: {}, gef: null, kg: b.kg }; speichern(); emom(b); };
       $('#skip').onclick = naechsterBlock;
       return;
     }
@@ -285,16 +314,19 @@
           <div class="unter">Minute ${min + 1} von ${b.n}</div>
           <div class="punkte">${b.wdh.map((_, i) => `<i class="${E.fertig[i] != null ? 'ok' : i < min ? 'fehlt' : i === min ? 'jetzt' : ''}">${E.fertig[i] != null ? E.fertig[i] : i + 1}</i>`).join('')}</div>
           ${erledigt ? `<p class="ziel">Gespeichert: <b>${E.fertig[min]}</b> Wdh. Pause bis zur nächsten Minute.</p>` : `
-          <div class="ziel">Ziel: <b>${b.wdh[min]}</b> Wdh</div>
+          <div class="ziel">Ziel: <b>${b.wdh[min]}</b> Wdh${b.kg !== '' ? ` mit <b>${kgText(b.kg)}</b>` : ''}</div>
           ${stepper('wdh', b.wdh[min], 1)}
+          ${b.kg !== '' ? `<div class="feldname">Zusatzgewicht in kg</div>${stepper('kg', E.kg, 1.25)}` : ''}
           <button class="gross haupt" id="ok">Geschafft</button>`}
           <button class="leise" id="abbr">Übung abbrechen</button>`;
         stepperBinden();
         const ok = $('#ok');
         if (ok) ok.onclick = () => {
           const w = Number($('#wdh').value) || 0;
+          const werte = { wdh: w };
+          if (b.kg !== '') { E.kg = Number($('#kg').value) || 0; werte.kg = E.kg; } // geändertes Gewicht gilt für die nächsten Minuten weiter
           E.fertig[min] = w; speichern();
-          satzLog(b, min + 1, { wdh: w });
+          satzLog(b, min + 1, werte);
           letzteMin = -1; zeichne();
         };
         $('#abbr').onclick = () => { stop(); emomGefuehl(b); };
@@ -327,22 +359,26 @@
     const mitS = b.s !== '';
     const mitKg = b.kg !== '';
     const vorher = T.log.filter((r) => r.uebung === b.uebung && r.art === b.art && r.kg !== '').pop();
+    const saetzeBisher = T.log.filter((r) => r.uebung === b.uebung && r.art === b.art && r.wdh !== '');
+    const wdhStart = b.max && saetzeBisher.length ? saetzeBisher[saetzeBisher.length - 1].wdh : b.wdh[i];
+    const gefuehlFrei = b.art === 'lernstufe' || b.max; // bei „max“ ist das Gefühl immer am Limit
     const kgStart = vorher ? vorher.kg : b.kg; // geändertes Gewicht gilt für die nächsten Sätze weiter
     let gef = null;
     app.innerHTML = `${kopfHtml(b)}
       <div class="punkte">${Array.from({ length: b.n }, (_, k) => `<i class="${k < i ? 'ok' : k === i ? 'jetzt' : ''}">${k + 1}</i>`).join('')}</div>
-      <div class="ziel">Satz ${i + 1} von ${b.n}: <b>${mitS ? b.s + ' s' : esc(b.wdh[i]) + ' Wdh'}</b>${mitKg ? ` mit <b>${esc(b.kg)} kg</b>` : ''}</div>
+      <div class="ziel">Satz ${i + 1} von ${b.n}: <b>${mitS ? b.s + ' s' : b.max ? 'max' : esc(b.wdh[i]) + ' Wdh'}</b>${mitKg ? ` mit <b>${kgText(b.kg)}</b>` : ''}</div>
+      ${b.max ? '<p class="unter">So viele saubere Wiederholungen wie möglich</p>' : ''}
       <div class="feldname">${mitS ? 'Sekunden' : 'Wiederholungen'}</div>
-      ${stepper('wert', mitS ? b.s : b.wdh[i], mitS ? 5 : 1)}
-      ${mitKg ? `<div class="feldname">kg</div>${stepper('kg', kgStart, 2.5)}` : ''}
-      <div class="feldname">Gefühl${b.art === 'lernstufe' ? ' (freiwillig)' : ''}</div>${gefuehlHtml(null)}
+      ${stepper('wert', mitS ? b.s : wdhStart, mitS ? 5 : 1)}
+      ${mitKg ? `<div class="feldname">kg</div>${stepper('kg', kgStart, 1.25)}` : ''}
+      <div class="feldname">Gefühl${gefuehlFrei ? ' (freiwillig)' : ''}</div>${gefuehlHtml(null)}
       <p class="fehlertext" id="f"></p>
       <button class="gross haupt" id="ok">Satz speichern</button>
       <button class="leise" id="skip">Übung überspringen</button>`;
     stepperBinden();
     gefuehlBinden((g) => { gef = g; $('#f').textContent = ''; });
     $('#ok').onclick = () => {
-      if (!gef && b.art !== 'lernstufe') { $('#f').textContent = 'Wähle zuerst, wie es sich angefühlt hat.'; return; }
+      if (!gef && !gefuehlFrei) { $('#f').textContent = 'Wähle zuerst, wie es sich angefühlt hat.'; return; }
       const v = Number($('#wert').value) || 0;
       const werte = mitS ? { s: v } : { wdh: v };
       if (mitKg) werte.kg = Number($('#kg').value) || 0;
@@ -362,6 +398,7 @@
     app.innerHTML = `${kopfHtml(b)}
       <div class="uhr pause" id="uhr">0:00</div>
       <div class="unter">${marken.length ? 'Piep bei ' + marken.map((s) => mmss(s * 1000)).join(' und ') : 'Pause'}</div>
+      ${blockFertig && b.max ? `<p class="ziel">Zusammen: <b>${T.log.filter((r) => r.uebung === b.uebung && r.art === b.art).reduce((s, r) => s + (Number(r.wdh) || 0), 0)}</b> Wdh</p>` : ''}
       ${blockFertig ? `<p class="ziel">Übung fertig.${naechste ? ` Als Nächstes: <b>${esc(naechste.uebung)}</b>` : ''}</p>` : ''}
       <button class="gross haupt" id="weiter">${blockFertig ? (naechste ? 'Nächste Übung' : 'Training beenden') : 'Nächster Satz'}</button>`;
     ticker = setInterval(() => {
@@ -386,7 +423,7 @@
     app.innerHTML = `<h1>Training fertig</h1>
       <div class="hinweis">Schreib Claude: <b>„Training fertig“</b></div>
       ${Object.keys(gruppen).length ? `<table><thead><tr><th>Übung</th><th class="zahl">Sätze</th></tr></thead><tbody>
-      ${Object.entries(gruppen).map(([k, rs]) => `<tr><td>${esc(k)}</td><td class="zahl">${rs.map((r) => (r.s !== '' ? r.s + 's' : r.wdh) + (r.kg !== '' ? '@' + r.kg : '')).map(esc).join(' · ')}</td></tr>`).join('')}
+      ${Object.entries(gruppen).map(([k, rs]) => `<tr><td>${esc(k)}</td><td class="zahl">${esc(satzText(rs))}</td></tr>`).join('')}
       </tbody></table>` : '<p class="klein">Keine Sätze eingetragen.</p>'}
       <button class="gross neben" id="home">Zur Startseite</button>`;
     $('#home').onclick = start;

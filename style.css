@@ -26,11 +26,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--akzent); ou
 .gross { display: block; width: 100%; min-height: 64px; font-size: 21px; font-weight: 700; margin: 10px 0; padding: 14px; }
 .haupt { background: var(--akzent); color: var(--akzent-ink); }
 .neben { background: var(--feld); border: 1px solid var(--linie); }
-.wahl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
-.wahl button { min-height: 120px; background: var(--feld); border: 1px solid var(--linie); text-align: left; padding: 16px; }
-.wahl button.faellig { border: 2px solid var(--akzent); }
-.wahl b { display: block; font-size: 44px; line-height: 1; }
-.wahl span { font-size: 14px; color: var(--leise); }
+.tage { display: grid; gap: 12px; margin: 16px 0; }
+.tage button { background: var(--feld); border: 1px solid var(--linie); text-align: left; padding: 14px 16px; }
+.tage button.faellig { border: 2px solid var(--akzent); }
+.tkopf { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+.tkopf b { font-size: 22px; }
+.tkopf span { font-size: 14px; color: var(--leise); }
 .zeile { display: flex; gap: 10px; align-items: center; }
 .zeile input { flex: 1; width: auto; }
 .zeile button { flex: none; }
