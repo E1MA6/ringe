@@ -27,6 +27,10 @@
     ['Ausdauer', 2, 'Ring Dips', 'emom', 10, '2', '', '', '', ''],
     ['Ausdauer', 3, 'Chin-ups (Stange)', 'emom', 10, '4', '', '', '', ''],
     ['Ausdauer', 4, 'Ring-Liegestütze', 'emom', 10, '4', '', '', '', ''],
+    ['Draußen', 1, 'Klimmzüge Obergriff', 'emom', 10, '4,4,4,4,4,3,3,3,3,3', '', '', '', ''],
+    ['Draußen', 2, 'Dips (Stange)', 'emom', 10, '4', '', '', '', ''],
+    ['Draußen', 3, 'Chin-ups (Stange)', 'emom', 10, '4', '', '', '', ''],
+    ['Draußen', 4, 'Liegestütze (Boden)', 'emom', 10, '5', '', '', '', ''],
     ['Leicht', 1, 'Klimmzüge mit Gewicht (Stange)', 'emom', 10, '4', '2.5', '', '', ''],
     ['Leicht', 2, 'Ring Dips', 'emom', 10, '2', '', '', '', ''],
     ['Leicht', 3, 'Ring-Liegestütze mit Gewicht', 'emom', 10, '4', '2.5', '', '', 'Füße auf der Bank'],
@@ -45,7 +49,8 @@
   ].map(([mahlzeit, lebensmittel, menge_tag, menge_woche, hinweis]) => ({ mahlzeit, lebensmittel, menge_tag, menge_woche, hinweis }));
 
   // Die drei Trainingstage in ihrer festen Reihenfolge. Der Schlüssel steht im Blatt „Ziele“ in der Spalte workout.
-  const TAGE = [['Schwer', 'Schwer'], ['Ausdauer', 'Kraftausdauer'], ['Leicht', 'Leicht']];
+  // Die Zahl ist der Platz in der Reihenfolge. „Draußen“ ersetzt den Ausdauer-Tag und hat deshalb denselben Platz.
+  const TAGE = [['Schwer', 'Schwer', 1], ['Ausdauer', 'Kraftausdauer', 2], ['Draußen', 'Ausdauer draußen', 2], ['Leicht', 'Leicht', 3]];
   const tagName = (w) => (TAGE.find(([k]) => k === w) || [w, w])[1];
   const ARTNAME = { emom: 'EMOM', schwer: 'schwer', leicht: 'leicht', finisher: 'Finisher', lernstufe: 'Lernstufe' };
   const GEFUEHL = [['voll', 'Tank voll'], ['1-2', '1–2 übrig'], ['limit', 'am Limit']];
@@ -232,17 +237,17 @@
       return;
     }
     // Fällig ist der Tag nach dem zuletzt gemachten, unabhängig vom Wochentag.
-    const zuletzt = TAGE.map(([k], i) => [letzte[k] || '', i]).filter(([d]) => d).sort((a, b) => (a[0] < b[0] ? 1 : -1))[0];
-    const faellig = TAGE[zuletzt ? (zuletzt[1] + 1) % TAGE.length : 0][0];
+    const zuletzt = TAGE.map(([k, , platz]) => [letzte[k] || '', platz]).filter(([d]) => d).sort((a, b) => (a[0] < b[0] ? 1 : -1))[0];
+    const faellig = zuletzt ? (zuletzt[1] % 3) + 1 : 1;
     const letzterTag = Object.values(letzte).filter(Boolean).sort().pop();
     const her = letzterTag ? Math.round((new Date(heute() + 'T12:00') - new Date(letzterTag + 'T12:00')) / 864e5) : null;
     const pausentext = her === 0 ? 'Heute hast du schon trainiert.' : her === 1 ? 'Gestern war Training, heute ist Pause.' : her > 1 ? `Letztes Training vor ${her} Tagen.` : '';
     const gw = LS.get('gewicht_heute', null);
     app.innerHTML = `<h1>Oberkörper</h1>
-      <p class="klein">Als Nächstes: <b>${esc(tagName(faellig))}</b>. ${pausentext}</p>
-      <div class="tage">${TAGE.map(([k, name], i) => `
-        <button data-tag="${k}" class="${k === faellig ? 'faellig' : ''}">
-          <span class="tkopf"><b>${i + 1} ${name}</b><span>zuletzt ${datumKurz(letzte[k])}</span></span>
+      <p class="klein">Als Nächstes: <b>${esc(TAGE.find(([, , platz]) => platz === faellig)[1])}</b>. ${pausentext}</p>
+      <div class="tage">${TAGE.map(([k, name, platz]) => `
+        <button data-tag="${k}" class="${platz === faellig ? 'faellig' : ''}">
+          <span class="tkopf"><b>${platz} ${name}</b><span>zuletzt ${datumKurz(letzte[k])}</span></span>
           ${bloecke(k).map((b) => `<span class="posten"><span>${esc(b.uebung.replace(' mit Gewicht', '').replace(' (Stange)', ''))}</span><span class="menge">${esc(kurz(b))} ${kgText(b.kg)}</span></span>`).join('') || '<span class="klein">Noch keine Ziele</span>'}
         </button>`).join('')}
       </div>
