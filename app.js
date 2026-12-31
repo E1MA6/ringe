@@ -23,10 +23,6 @@
     ['Schwer', 2, 'Ring Dips mit Gewicht', 'emom', 10, '1', '1.25', '', '', ''],
     ['Schwer', 3, 'Ring-Liegestütze mit Gewicht', 'emom', 10, '3', '5', '', '', 'Füße auf der Bank'],
     ['Schwer', 4, 'Ring-Liegestütze', 'finisher', 2, 'max 10', '', '', '120', ''],
-    ['Ausdauer', 1, 'Klimmzüge Obergriff', 'emom', 10, '4,4,4,4,4,3,3,3,3,3', '', '', '', ''],
-    ['Ausdauer', 2, 'Ring Dips', 'emom', 10, '2', '', '', '', ''],
-    ['Ausdauer', 3, 'Chin-ups (Stange)', 'emom', 10, '4', '', '', '', ''],
-    ['Ausdauer', 4, 'Ring-Liegestütze', 'emom', 10, '4', '', '', '', ''],
     ['Draußen', 1, 'Klimmzüge Obergriff', 'emom', 10, '4,4,4,4,4,3,3,3,3,3', '', '', '', ''],
     ['Draußen', 2, 'Dips (Stange)', 'emom', 10, '4', '', '', '', ''],
     ['Draußen', 3, 'Chin-ups (Stange)', 'emom', 10, '4', '', '', '', ''],
@@ -49,8 +45,8 @@
   ].map(([mahlzeit, lebensmittel, menge_tag, menge_woche, hinweis]) => ({ mahlzeit, lebensmittel, menge_tag, menge_woche, hinweis }));
 
   // Die drei Trainingstage in ihrer festen Reihenfolge. Der Schlüssel steht im Blatt „Ziele“ in der Spalte workout.
-  // Die Zahl ist der Platz in der Reihenfolge. „Draußen“ ersetzt den Ausdauer-Tag und hat deshalb denselben Platz.
-  const TAGE = [['Schwer', 'Schwer', 1], ['Ausdauer', 'Kraftausdauer', 2], ['Draußen', 'Ausdauer draußen', 2], ['Leicht', 'Leicht', 3]];
+  // Die Zahl ist der Platz in der Reihenfolge. Den Ausdauer-Tag drinnen gibt es seit 31.12.2026 nicht mehr.
+  const TAGE = [['Schwer', 'Schwer', 1], ['Draußen', 'Ausdauer draußen', 2], ['Leicht', 'Leicht', 3]];
   const tagName = (w) => (TAGE.find(([k]) => k === w) || [w, w])[1];
   const ARTNAME = { emom: 'EMOM', schwer: 'schwer', leicht: 'leicht', finisher: 'Finisher', lernstufe: 'Lernstufe' };
   const GEFUEHL = [['voll', 'Tank voll'], ['1-2', '1–2 übrig'], ['limit', 'am Limit']];
